@@ -9,15 +9,47 @@
       content="Browse completed vehicles from Fresh Tints, preview window shades, and request a ceramic window tint quote in Costa Mesa, Orange County. By appointment only."
     />
     <meta name="theme-color" content="#f3f7fe" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Fresh Tints" />
+    <meta property="og:title" content="Fresh Tints | Ceramic Window Tinting in Costa Mesa, CA" />
+    <meta property="og:description" content="See finished vehicles, preview window shades, and request a ceramic tint quote. By appointment only." />
+    <meta property="og:url" content="%origin%/" />
+    <meta property="og:image" content="%origin%/images/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Silver sports coupe with ceramic window tint beside the Fresh Tints logo" />
+    <meta name="twitter:card" content="summary_large_image" />
     <!-- initial-theme -->
     <link rel="preload" href="images/cabin.webp" as="image" />
-    <link rel="icon" href="mark.svg" />
+    <link rel="icon" href="mark.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="touch-icon.png" />
     <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
-    <link rel="stylesheet" href="/styles.css?v=11" />
-    <link rel="stylesheet" href="/theme.css?v=11" />
-    <script src="/site.js?v=10" defer></script>
+    <link rel="stylesheet" href="/styles.css?v=12" />
+    <link rel="stylesheet" href="/theme.css?v=12" />
+    <script src="/ink.js?v=1" defer></script>
+    <script src="/site.js?v=11" defer></script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "AutomotiveBusiness",
+        "name": "Fresh Tints",
+        "description": "Ceramic window tinting by appointment in Costa Mesa, Orange County.",
+        "url": "%origin%/",
+        "image": "%origin%/images/share.jpg",
+        "logo": "%origin%/touch-icon.png",
+        "address": {
+          "@type": "PostalAddress",
+          "addressLocality": "Costa Mesa",
+          "addressRegion": "CA",
+          "addressCountry": "US"
+        },
+        "areaServed": "Orange County, CA",
+        "sameAs": ["https://www.instagram.com/freshtintss/"]
+      }
+    </script>
   </head>
   <body>
+    <a class="skip" href="#main">Skip to content</a>
     <svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
       <!-- Keep the studio lighting on the silver body and glass against the night sky. -->
       <defs>
@@ -60,12 +92,14 @@
       <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" /><circle cx="12" cy="12" r="3" /></symbol>
       <symbol id="chat" viewBox="0 0 24 24"><path d="M21 11.5a9 9 0 0 1-12.9 8.1L3 21l1.3-5A9 9 0 1 1 21 11.5Z M8.5 10h7m-7 3.5H13" /></symbol>
       <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" /></symbol>
+      <symbol id="search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></symbol>
+      <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12" height="12" rx="2.6" /><path d="M15.5 5.6A2.6 2.6 0 0 0 13 3.5H6.1a2.6 2.6 0 0 0-2.6 2.6V13a2.6 2.6 0 0 0 2.1 2.5" /></symbol>
       <symbol id="next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7" /></symbol>
       <symbol id="expand-icon" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6" /></symbol>
     </svg>
     <header>
       <nav class="wrap" aria-label="Main">
-        <a class="brand" href="#top" aria-label="Fresh Tints home"
+        <a class="brand" href="#top" aria-label="FreshTints home"
           ><img src="mark.svg" alt="" />FRESH<span>TINTS</span></a
         >
         <div id="links">
@@ -85,17 +119,17 @@
             ><svg><use href="#instagram" /></svg
           ></a>
           <button class="theme-toggle" type="button">
-            <span class="moon-icon" title="Switch to dark mode"><b>Switch to dark mode</b><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20.9 13.35A9.1 9.1 0 0 1 10.65 3.1a9.1 9.1 0 1 0 10.25 10.25Z"/></svg></span>
-            <span class="sun-icon" title="Switch to light mode"><b>Switch to light mode</b><svg aria-hidden="true"><use href="#sun"/></svg></span>
+            <b class="to-dark">Switch to dark mode</b><b class="to-light">Switch to light mode</b>
+            <i class="thumb"><svg aria-hidden="true" viewBox="0 0 24 24"><path class="rays" d="M12 2.5v1.8m0 15.4v1.8M2.5 12h1.8m15.4 0h1.8M5.3 5.3l1.3 1.3m10.8 10.8 1.3 1.3M5.3 18.7l1.3-1.3M17.4 6.6l1.3-1.3" /><circle class="disc" cx="12" cy="12" r="4.5" /><circle class="bite" cx="12" cy="12" r="6.7" /></svg></i>
           </button>
           <a class="button" href="#quote">Get a Quote</a>
           <button id="menu" aria-expanded="false" aria-controls="links" aria-label="Menu">
-            <svg viewBox="0 0 24 24"><path d="M3 7h18M3 16h18" /></svg>
+            <svg viewBox="0 0 24 24"><path d="M3 7.5h18" /><path d="M3 16.5h18" /></svg>
           </button>
         </div>
       </nav>
     </header>
-    <main>
+    <main id="main" tabindex="-1">
       <section class="hero arrive" id="top">
         <div class="streaks"></div>
         <div class="wrap heroLayout">
@@ -106,7 +140,7 @@
             <h1><span>Premium Tint.</span> <span>Fresh Look.</span></h1>
             <p class="lede">Ceramic window tinting for a cooler cabin, more privacy, and a clean finish.</p>
             <div class="actions">
-              <a class="button" href="#quote"><svg><use href="#chat" /></svg>Get a Quote</a>
+              <a class="button" href="#quote" data-magnetic><span><svg><use href="#chat" /></svg>Get a Quote</span></a>
               <a class="button secondary" href="#work"
                 ><svg><use href="#grid" /></svg>View Our Work</a
               >
@@ -141,9 +175,15 @@
                 </g>
               </svg>
             </div>
-            <div class="shadeBox" role="group" aria-label="Preview tint by visible light transmission">
-              <div class="shadeTitle">Tint Preview<span id="shadeName" aria-live="polite"></span></div>
-              <div id="shades"></div>
+            <div class="tint">
+              <div class="tintLabel">Tint Preview<span id="shadeName">Deep privacy</span></div>
+              <div class="dial">
+                <input type="range" id="tint" min="0" max="4" step="1" value="0" aria-label="Preview tint by visible light transmission" />
+                <div class="rail" aria-hidden="true">
+                  <i class="knob"><b class="bubble">5%</b></i>
+                </div>
+                <div class="stops" aria-hidden="true"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -151,21 +191,40 @@
       <section class="wrap work" id="work">
         <div class="heading">
           <h2>Recent Work</h2>
-          <div class="browse">
-            <a class="ig" target="_blank" rel="noopener" href="https://www.instagram.com/freshtintss/"
-              ><svg><use href="#instagram" /></svg>@freshtintss</a
-            >
-            <div class="pager">
-              <button class="circle prev" aria-label="Previous projects">
-                <svg><use href="#next" /></svg>
-              </button>
-              <button class="circle next" aria-label="Next projects">
-                <svg><use href="#next" /></svg>
-              </button>
-            </div>
+          <a class="ig" target="_blank" rel="noopener" href="https://www.instagram.com/freshtintss/"
+            ><svg><use href="#instagram" /></svg>@freshtintss</a
+          >
+        </div>
+        <div class="toolbar">
+          <div class="filters segments" id="filters" role="group" aria-label="Filter by vehicle type"></div>
+          <div class="seek" role="search">
+            <button type="button" aria-label="Search vehicles" aria-expanded="false" aria-controls="seek">
+              <svg><use href="#search" /></svg>
+            </button>
+            <input id="seek" type="search" placeholder="Find your vehicle" aria-label="Search by make or model" autocomplete="off" spellcheck="false" maxlength="60" enterkeyhint="search" />
+            <kbd aria-hidden="true">⌘K</kbd>
+            <button type="button" class="clear" aria-label="Clear search" hidden><svg><use href="#close" /></svg></button>
+          </div>
+          <div class="pager">
+            <button class="circle prev" aria-label="Previous projects">
+              <svg><use href="#next" /></svg>
+            </button>
+            <button class="circle next" aria-label="Next projects">
+              <svg><use href="#next" /></svg>
+            </button>
           </div>
         </div>
+        <p class="unseen" id="found" role="status"></p>
         <div id="gallery" aria-label="Completed vehicles"></div>
+        <div class="nomatch" hidden>
+          <svg aria-hidden="true"><use href="#search" /></svg>
+          <h3></h3>
+          <p>Not every vehicle makes it into the gallery. Ask Fresh Tints about yours.</p>
+          <div>
+            <a class="button" href="#quote" id="askAbout">Get a Quote</a>
+            <button class="button secondary" type="button" id="showAll">Show all vehicles</button>
+          </div>
+        </div>
         <div class="galleryTrack" aria-hidden="true"><i></i></div>
         <button class="button secondary" id="expand" aria-expanded="false" aria-controls="gallery">
           View All Projects
@@ -221,7 +280,7 @@
           </div>
         </div>
         <figure>
-          <div id="views" role="group" aria-label="Comparison view">
+          <div id="views" class="segments" role="group" aria-label="Comparison view">
             <button aria-pressed="true">Exterior</button><button aria-pressed="false">Interior</button>
           </div>
           <div class="compare">
@@ -242,7 +301,7 @@
             <p class="kicker">FAQ</p>
             <h2>Common questions</h2>
           </div>
-          <div>
+          <div class="answers">
             <details>
               <summary>How much will my tint cost?</summary>
               <p>
@@ -273,6 +332,12 @@
               </p>
             </details>
           </div>
+          <div class="askShop">
+            <p>Have a different question? Message the shop on Instagram.</p>
+            <a class="button secondary" target="_blank" rel="noopener" href="https://ig.me/m/freshtintss"
+              ><svg><use href="#instagram" /></svg>Ask a Question</a
+            >
+          </div>
         </div>
       </section>
       <section class="wrap block split" id="quote">
@@ -281,15 +346,9 @@
           <p class="kicker">By appointment only</p>
           <h2>Get a quote</h2>
           <p id="how">Send your vehicle details on Instagram for a price, or request an appointment here and the shop will follow up by phone.</p>
-          <p class="location">
-            <svg><use href="#pin" /></svg>Costa Mesa, Orange County, CA
-          </p>
-          <a class="ig" target="_blank" rel="noopener" href="https://www.instagram.com/freshtintss/"
-            ><svg><use href="#instagram" /></svg>@freshtintss</a
-          >
         </div>
         <form id="request">
-          <div class="full mode" role="group" aria-label="Request type">
+          <div class="full mode segments" role="group" aria-label="Request type">
             <button type="button" aria-pressed="true" id="price">Get a quote</button>
             <button type="button" aria-pressed="false" id="visit">Appointment</button>
           </div>
@@ -322,29 +381,68 @@
           >
           <label class="full" id="dayField"><span>Preferred date (optional)</span><input type="date" name="date" /></label>
           <label hidden id="timeField">Time (Pacific)<input type="time" name="time" disabled required /></label>
+          <label class="full switch"
+            ><span>My vehicle already has tint<small>So the shop can plan around the old film.</small></span
+            ><input type="checkbox" role="switch" name="existing" />
+          </label>
           <label class="full"
             >Notes (optional)<textarea
               name="notes"
-              maxlength="400"
+              maxlength="370"
               rows="3"
-              placeholder="Existing tint, specific windows, or questions"
+              placeholder="Specific windows, timing, or questions"
             ></textarea>
           </label>
           <p class="full" id="bookingError" role="alert" hidden></p>
           <button id="send" class="button full" type="submit"><svg><use href="#instagram" /></svg>Prepare Instagram Message</button>
         </form>
+        <div class="process">
+          <ol class="steps" id="quoteSteps">
+            <li><b>Tell us what you drive</b>Add the year, make and model, plus the coverage and shade you have in mind.</li>
+            <li><b>Send the message</b>We write it for you. Paste it into an Instagram chat with @freshtintss.</li>
+            <li><b>Get your price</b>The shop replies with a price, availability and the appointment location.</li>
+          </ol>
+          <ol class="steps" id="visitSteps" hidden>
+            <li><b>Pick a time</b>Choose the day and time that suits you, and leave a phone number.</li>
+            <li><b>Wait for a call or text</b>Fresh Tints confirms the price, time and location before you visit.</li>
+            <li><b>Bring your vehicle in</b>Appointments are held in Costa Mesa, Orange County.</li>
+          </ol>
+          <p class="location">
+            <svg><use href="#pin" /></svg>Costa Mesa, Orange County, CA
+          </p>
+          <a class="ig" target="_blank" rel="noopener" href="https://www.instagram.com/freshtintss/"
+            ><svg><use href="#instagram" /></svg>@freshtintss</a
+          >
+        </div>
       </section>
     </main>
     <footer>
-      <div class="wrap">
-        <a class="brand" href="#top" aria-label="Fresh Tints home"
-          ><img src="mark.svg" alt="" />FRESH<span>TINTS</span></a
-        >
+      <div class="wrap footTop">
+        <div>
+          <a class="brand" href="#top" aria-label="FreshTints home"
+            ><img src="mark.svg" alt="" />FRESH<span>TINTS</span></a
+          >
+          <p>Ceramic window tinting in Costa Mesa, Orange County. By appointment only.</p>
+        </div>
+        <div role="navigation" aria-label="Footer">
+          <h3>Explore</h3>
+          <a href="#work">Our Work</a>
+          <a href="#services">Services</a>
+          <a href="#benefits">Benefits</a>
+          <a href="#faq">FAQ</a>
+        </div>
+        <div>
+          <h3>Get in touch</h3>
+          <a href="#quote">Get a quote</a>
+          <a href="#book">Request an appointment</a>
+          <a class="ig" target="_blank" rel="noopener" href="https://www.instagram.com/freshtintss/"
+            ><svg><use href="#instagram" /></svg>@freshtintss</a
+          >
+        </div>
+      </div>
+      <div class="wrap footBase">
         <span>© 2026 Fresh Tints · Costa Mesa, CA</span>
         <a href="/staff" class="teamLink">Staff sign in</a>
-        <a class="ig" target="_blank" rel="noopener" href="https://www.instagram.com/freshtintss/"
-          ><svg><use href="#instagram" /></svg>@freshtintss</a
-        >
       </div>
     </footer>
     <dialog id="project" aria-labelledby="vehicleTitle">
@@ -361,6 +459,7 @@
           <svg><use href="#next" /></svg>
         </button>
       </div>
+      <div class="thumbs" role="group" aria-label="Photos of this vehicle"></div>
       <div class="dialogBottom">
         <span id="count" aria-live="polite"></span
         ><a class="ig" id="reel" target="_blank" rel="noopener"
@@ -370,9 +469,13 @@
       <a href="#quote" id="useLook" class="button"><svg><use href="#chat" /></svg>Get a Quote for This Look</a>
     </dialog>
     <dialog id="thanks" aria-labelledby="thanksTitle">
-      <div class="dialogTop"><h3 id="thanksTitle">Request received</h3>
-        <button class="circle" data-close aria-label="Close"><svg><use href="#close" /></svg></button>
-      </div>
+      <button class="circle" data-close aria-label="Close"><svg><use href="#close" /></svg></button>
+      <svg class="check" viewBox="0 0 64 64" aria-hidden="true">
+        <circle class="pulse" cx="32" cy="32" r="27" /><circle class="rim" cx="32" cy="32" r="27" />
+        <circle class="ring" cx="32" cy="32" r="27" pathLength="100" />
+        <path class="tick" d="m21 33.2 7.6 7.6L43.4 25.4" pathLength="100" />
+      </svg>
+      <h3 id="thanksTitle">Request received</h3>
       <p id="slot"></p>
       <p>Your time is pending. Please wait for Fresh Tints to confirm the price, time and location by phone before visiting.</p>
       <a href="#top" class="button" id="done">Back to top</a>
@@ -384,12 +487,18 @@
           <svg><use href="#close" /></svg>
         </button>
       </div>
-      <p>Copy your message, then paste and send it to @freshtintss on Instagram.</p>
-      <textarea rows="7" aria-label="Quote request message"></textarea>
-      <button class="button secondary" id="copy">Copy Message</button>
-      <a class="button" href="https://ig.me/m/freshtintss" target="_blank" rel="noopener"
-        ><svg><use href="#instagram" /></svg>Open Instagram DM</a
+      <p>Your message is ready. Paste it into the chat with @freshtintss and send it.</p>
+      <textarea rows="2" aria-label="Quote request message"></textarea>
+      <a class="button" id="send-dm" href="https://ig.me/m/freshtintss" target="_blank" rel="noopener"
+        ><svg><use href="#instagram" /></svg>Copy and Open Instagram</a
       >
+      <button class="button secondary" id="copy" type="button">
+        <svg class="copyIcon"><use href="#copy-icon" /></svg>
+        <svg class="check" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="ring" cx="32" cy="32" r="27" pathLength="100" /><path class="tick" d="m21 33.2 7.6 7.6L43.4 25.4" pathLength="100" />
+        </svg>
+        <span>Copy Message</span>
+      </button>
       <div role="status"></div>
     </dialog>
   </body>

@@ -24,9 +24,12 @@
   addEventListener("storage", e => { if (!e.key || e.key === key) sync(); });
   addEventListener("pageshow", e => { if (e.persisted) sync(); });
   document.addEventListener("click", e => {
-    if (!e.target.closest?.(".theme-toggle")) return;
+    const toggle = e.target.closest?.(".theme-toggle");
+    if (!toggle) return;
     preference = (preference || root.dataset.theme) === "dark" ? "light" : "dark";
     try { localStorage.setItem(key, preference); } catch {}
+    // ink.js spills the new theme from the switch where the browser supports it.
+    if (window.inkSwap && !reduced.matches) return window.inkSwap(toggle, apply);
     apply();
     fade?.cancel();
     if (!reduced.matches && document.body.animate) {

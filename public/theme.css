@@ -1,3 +1,18 @@
+/* Shared by the website and the staff dashboard. */
+:root {
+  --lead:cubic-bezier(.2,.8,.2,1);
+  --trail:cubic-bezier(.3,1.28,.5,1);
+  --pop:cubic-bezier(.3,1.7,.5,1);
+  --good:#0b8551;
+}
+/* Damped springs: lead barely overshoots, trail settles once, pop bounces. */
+@supports (transition-timing-function:linear(0,1)) {
+  :root {
+    --lead:linear(0,.004 1.2%,.023 3.1%,.062 5.4%,.121 8%,.196 10.8%,.282 13.8%,.374 17%,.466 20.4%,.555 23.9%,.638 27.5%,.712 31.3%,.775 35.2%,.829 39.2%,.873 43.4%,.909 47.6%,.936 51.9%,.957 56.3%,.972 60.9%,.983 65.5%,.99 70.2%,.995 75%,1);
+    --trail:linear(0,.007 1.2%,.04 3.1%,.108 5.4%,.208 8%,.331 10.8%,.467 13.8%,.603 17%,.728 20.4%,.836 23.9%,.922 27.5%,.984 31.3%,1.025 35.2%,1.047 39.2%,1.054 43.4%,1.052 47.6%,1.043 51.9%,1.033 56.3%,1.022 60.9%,1.013 65.5%,1.006 70.2%,1.001 75%,.998 79.8%,1);
+    --pop:linear(0,.012 1.2%,.074 3.1%,.196 5.4%,.37 8%,.571 10.8%,.771 13.8%,.944 17%,1.07 20.4%,1.142 23.9%,1.163 27.5%,1.146 31.3%,1.106 35.2%,1.059 39.2%,1.018 43.4%,.99 47.6%,.976 51.9%,.974 56.3%,.979 60.9%,.988 65.5%,.996 70.2%,1.002 75%,1);
+  }
+}
 :root[data-theme="dark"] {
   color-scheme: dark;
   --ink: #f3f7ff;
@@ -10,40 +25,112 @@
   --control-line: #526984;
   --caption: #b8c8df;
   --focus: #9aceff;
+  --good: #6ce0b0;
   background: var(--canvas);
   color: var(--ink);
 }
 [data-theme="dark"] :focus-visible {outline-color:var(--focus)}
 [data-theme="dark"] :is(header,.gate) .brand img {filter:brightness(0) invert(1)}
 [data-theme="dark"] ::selection {background:#225db1;color:white}
+
+/* Theme switch. The leading edge of the thumb moves first, so it stretches across
+   the track and then catches up with itself. */
 button.theme-toggle {
-  position:relative;display:inline-grid;place-items:center;flex:none;
-  width:42px;height:42px;min-height:0;padding:0;gap:0;cursor:pointer;
-  color:#24476e;background:#edf3fc;border:1px solid #d6e3f4;border-radius:50%;
-  transition:color .2s,background-color .2s,border-color .2s;
+  --width:54px;--height:32px;--gap:3px;--knob:calc(var(--height) - 2*var(--gap));
+  position:relative;display:block;flex:none;
+  width:var(--width);height:var(--height);min-height:0;padding:0;cursor:pointer;
+  background:#d6e1ef;border:0;border-radius:99px;
+  box-shadow:inset 0 0 0 1px #1b376014,inset 0 1px 3px #1b376014;
+  transition:background-color .35s;
 }
-button.theme-toggle:hover {color:#084eb2;background:#dfeeff;border-color:#b3ceef}
-[data-theme="dark"] button.theme-toggle {background:#1d324d;color:#ffdb92;border-color:#3a5272}
-[data-theme="dark"] button.theme-toggle:hover {background:#294569;color:#ffe5ad;border-color:#5c789b}
-.theme-toggle svg {
-  width:20px;height:20px;position:absolute;inset:0;margin:auto;
-  fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.85;
+/* A comfortable touch target around a slim switch. */
+button.theme-toggle::before {content:"";position:absolute;inset:-7px -3px}
+button.theme-toggle:is(:hover,:enabled:hover) {background:#c8d7ea}
+button.theme-toggle:enabled:active {transform:none}
+[data-theme="dark"] button.theme-toggle {background:#2b405d;box-shadow:inset 0 0 0 1px #ffffff14}
+[data-theme="dark"] button.theme-toggle:is(:hover,:enabled:hover) {background:#36506f}
+.theme-toggle .thumb {
+  position:absolute;top:var(--gap);bottom:var(--gap);left:var(--gap);
+  right:calc(100% - var(--gap) - var(--knob));
+  display:grid;place-items:center;border-radius:99px;background:#fff;color:#0c1f3a;
+  box-shadow:0 1px 2px #0b24442e,0 2px 7px #0b24441f;
+  transition:left .3s var(--lead),right .52s var(--trail) .03s;
 }
-.theme-toggle span {position:absolute;inset:0;border-radius:50%}
-.theme-toggle .sun-icon,[data-theme="dark"] .theme-toggle .moon-icon {display:none}
-[data-theme="dark"] .theme-toggle .sun-icon {display:block}
-@media (prefers-reduced-motion:no-preference){
-  .theme-toggle svg {animation:light-in .38s cubic-bezier(.22,.72,.22,1)}
+[data-theme="dark"] .theme-toggle .thumb {
+  left:calc(100% - var(--gap) - var(--knob));right:var(--gap);
+  transition:right .3s var(--lead),left .52s var(--trail) .03s;
 }
-@keyframes light-in {from{transform:rotate(-32deg) scale(.78)}}
-@media(max-width:760px){
-  button.theme-toggle {width:38px;height:38px}
-  .theme-toggle svg {width:19px;height:19px}
+.theme-toggle:active .thumb {right:calc(100% - var(--gap) - var(--knob) - 5px)}
+[data-theme="dark"] .theme-toggle:active .thumb {left:calc(100% - var(--gap) - var(--knob) - 5px);right:var(--gap)}
+.theme-toggle svg {width:18px;height:18px;fill:currentColor;stroke:none}
+.theme-toggle svg * {transform-box:fill-box;transform-origin:center}
+.theme-toggle .rays {
+  fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round;
+  transition:transform .42s var(--trail) .2s,opacity .1s .2s;
 }
-@media (forced-colors:active){
-  button.theme-toggle {border-color:ButtonText}
+.theme-toggle .disc {transition:transform .32s var(--trail) .06s}
+.theme-toggle .bite {fill:#fff;transform:translate(13px,-12px);transition:transform .22s ease-in}
+[data-theme="dark"] .theme-toggle .rays {
+  transform:rotate(50deg) scale(.35);opacity:0;transition:transform .2s ease-in,opacity .1s .09s;
 }
+[data-theme="dark"] .theme-toggle .disc {transform:scale(1.72);transition:transform .36s var(--trail) .1s}
+[data-theme="dark"] .theme-toggle .bite {transform:translate(4.3px,-3.7px);transition:transform .4s var(--lead) .14s}
 .theme-toggle b {
   position:absolute; width:1px; height:1px; overflow:hidden;
   clip-path:inset(50%); white-space:nowrap;
 }
+.theme-toggle .to-light,[data-theme="dark"] .theme-toggle .to-dark {display:none}
+[data-theme="dark"] .theme-toggle .to-light {display:block}
+@media(max-width:760px){
+  button.theme-toggle {--width:48px;--height:29px}
+  .theme-toggle svg {width:16px;height:16px}
+}
+@media (forced-colors:active){
+  button.theme-toggle {border:1px solid ButtonText}
+  .theme-toggle .thumb {background:ButtonText;color:ButtonFace;forced-color-adjust:none}
+  .theme-toggle .bite {fill:ButtonText}
+}
+
+/* A highlight that slides between neighbours. The edge facing its destination leads and
+   the other catches up, so it stretches on the way. Script sets left, right and data-to. */
+.segments {position:relative;isolation:isolate}
+.glider {
+  position:absolute;z-index:-1;pointer-events:none;opacity:0;
+  border-radius:99px;background:var(--action,var(--blue));
+  transition:right .28s var(--lead),left .52s var(--trail) .02s,opacity .2s;
+}
+.glider[data-to=left] {transition:left .28s var(--lead),right .52s var(--trail) .02s,opacity .2s}
+.glider.on {opacity:1}
+@media (forced-colors:active){
+  .glider {background:Highlight;forced-color-adjust:none}
+  .segments button[aria-pressed=true] {color:HighlightText;forced-color-adjust:none}
+}
+
+/* A tick that draws itself as soon as it is displayed. */
+.check {--pace:1;fill:none;stroke:var(--good);stroke-width:4.2;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.check * {transform-origin:center}
+.check .rim {stroke:var(--line,#dce3ec)}
+.check .ring {transform:rotate(-90deg)}
+.check .pulse {opacity:0;stroke-width:1.6}
+.check :is(.ring,.tick) {stroke-dasharray:100 102}
+@keyframes draw {from {stroke-dashoffset:101} to {stroke-dashoffset:0}}
+@keyframes land {40% {scale:1.09}}
+@keyframes ripple {from {opacity:.7} to {opacity:0;scale:1.55}}
+@media (prefers-reduced-motion:no-preference){
+  .check {animation:land calc(.42s*var(--pace)) ease-out calc(.93s*var(--pace))}
+  .check .ring {animation:draw calc(.78s*var(--pace)) cubic-bezier(.5,.05,.3,1) backwards}
+  .check .tick {animation:draw calc(.32s*var(--pace)) cubic-bezier(.4,0,.3,1) calc(.68s*var(--pace)) backwards}
+  .check .pulse {animation:ripple calc(.85s*var(--pace)) ease-out calc(.96s*var(--pace))}
+}
+
+/* ink.js clips the incoming theme. The thumb is lifted out so it keeps moving above
+   the ink, and the pointer still reaches the page underneath. */
+@keyframes ink-hold {from {opacity:1} to {opacity:1}}
+[data-ink]::view-transition {pointer-events:none}
+[data-ink]::view-transition-group(*),
+[data-ink]::view-transition-old(*),
+[data-ink]::view-transition-new(*) {animation:none;mix-blend-mode:normal}
+[data-ink]::view-transition-new(root) {animation:ink-hold 4s}
+[data-ink]::view-transition-old(theme-thumb) {display:none}
+[data-ink] .theme-toggle .thumb {view-transition-name:theme-thumb}
+[data-ink] :not(.thumb,.thumb *) {transition:none!important}

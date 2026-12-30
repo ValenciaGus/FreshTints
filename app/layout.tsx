@@ -12,8 +12,9 @@ export const metadata: Metadata = {
 export default function RootLayout({children}: {children: React.ReactNode}) {
   return <html lang="en" suppressHydrationWarning>
     <head>
-      <link rel="stylesheet" href="/theme.css?v=11" />
+      <link rel="stylesheet" href="/theme.css?v=12" />
       <script dangerouslySetInnerHTML={{__html: theme}} />
+      <script src="/ink.js?v=1" defer />
     </head>
     <body>{children}</body>
   </html>;

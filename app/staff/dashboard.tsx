@@ -1,13 +1,16 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, type ReactNode, type FormEvent } from "react";
 import {
-  ArrowLeft, ArrowUpRight, CalendarCheck, CalendarClock, CalendarDays, CarFront, Check, CheckCheck,
-  ChevronLeft, ChevronRight, Clock3, Inbox, ListFilter, LoaderCircle, LockKeyhole, LogOut,
-  MessageSquare, Moon, Sun, Pencil, Phone, Plus, RefreshCw, Search, ShieldCheck, Trash2, Users, X,
+  useState, useEffect, useLayoutEffect, useRef, useCallback, type CSSProperties, type ReactNode, type FormEvent,
+} from "react";
+import { DropdownMenu } from "radix-ui";
+import {
+  ArrowLeft, ArrowUpRight, CalendarCheck, CalendarClock, CalendarDays, CalendarX, CarFront, Check, CheckCheck,
+  ChevronLeft, ChevronRight, CircleAlert, Clock3, Ellipsis, Inbox, ListFilter, LoaderCircle, LockKeyhole, LogOut,
+  MessageSquare, Pencil, Phone, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, Users, X,
 } from "lucide-react";
 import { coverages, shades, statuses, localNow, pacific, reserved, today, when } from "../../lib/booking";
-import type { Appointment, Board, Member, Status } from "../../lib/booking";
+import type { Appointment, Board, Status } from "../../lib/booking";
 
 const endpoint = "/api/appointments";
 const slotDate=(s:string, options:Intl.DateTimeFormatOptions={weekday:"short",month:"short",day:"numeric",year:"numeric"})=>
@@ -18,10 +21,21 @@ const stamp=(ms:number)=>new Date(ms).toLocaleString("en-US",{timeZone:pacific,m
 const tint=(r:Appointment)=>r.shade==="Help me choose"?"Shade undecided":r.shade+" VLT";
 const coverage=(r:Appointment)=>r.coverage==="Help me choose"?"Consultation":r.coverage;
 const initials=(v:string)=>v.split("@")[0].split(/[ ._-]+/).map(x=>x[0]).join("").toUpperCase().slice(0,2);
+const dial=(r:Appointment)=>r.phone.replace(/[^+\d]/g,"");
+const due=(r:Appointment)=>reserved(r.status)&&when(r)<=localNow();
+const outcome=(status:Status)=>status==="Pending"?"Request reopened":"Appointment "+status.toLowerCase();
+/* An edit sends the whole record, so a change of status carries everything else along. */
+const snapshot=(r:Appointment)=>({
+  name:r.name,phone:r.phone,vehicle:r.vehicle,coverage:r.coverage,shade:r.shade,
+  date:r.date,time:r.time,notes:r.notes,internal:r.internal,version:r.version,
+});
 function ThemeToggle(){
   return <button type="button" className="theme-toggle">
-    <span className="moon-icon" title="Switch to dark mode"><b>Switch to dark mode</b><Moon aria-hidden="true"/></span>
-    <span className="sun-icon" title="Switch to light mode"><b>Switch to light mode</b><Sun aria-hidden="true"/></span>
+    <b className="to-dark">Switch to dark mode</b><b className="to-light">Switch to light mode</b>
+    <i className="thumb"><svg aria-hidden="true" viewBox="0 0 24 24">
+      <path className="rays" d="M12 2.5v1.8m0 15.4v1.8M2.5 12h1.8m15.4 0h1.8M5.3 5.3l1.3 1.3m10.8 10.8 1.3 1.3M5.3 18.7l1.3-1.3M17.4 6.6l1.3-1.3"/>
+      <circle className="disc" cx="12" cy="12" r="4.5"/><circle className="bite" cx="12" cy="12" r="6.7"/>
+    </svg></i>
   </button>;
 }
 
@@ -29,17 +43,103 @@ function Badge({status}:{status:Status}){
   return <span className={"badge "+status}><i/>{status}</span>
 }
 
+function DrawnCheck(){
+  return <svg className="check" viewBox="0 0 64 64" aria-hidden="true">
+    <circle className="ring" cx="32" cy="32" r="27" pathLength="100"/><path className="tick" d="m21 33.2 7.6 7.6L43.4 25.4" pathLength="100"/>
+  </svg>
+}
+
+/* One highlight slides to the pressed button. Its shape and timing are in theme.css. */
+function Segments({label,className,children}:{label?:string;className:string;children:ReactNode}){
+  const group=useRef<HTMLDivElement>(null);
+  const mark=useRef<HTMLElement>(null);
+  const from=useRef<number|null>(null);
+  const place=useCallback((slide:boolean)=>{
+    const box=group.current,pill=mark.current,target=box?.querySelector<HTMLElement>("[aria-pressed=true]");
+    if(!box||!pill||!target)return;
+    const left=target.offsetLeft;
+    const moving=slide&&from.current!==null;
+    pill.dataset.to=moving&&left<from.current!?"left":"right";
+    if(!moving)pill.style.transition="none";
+    Object.assign(pill.style,{left:left+"px",right:box.clientWidth-left-target.offsetWidth+"px",top:target.offsetTop+"px",height:target.offsetHeight+"px"});
+    if(!moving){pill.getBoundingClientRect();pill.style.transition=""}
+    from.current=left;
+  },[]);
+  useLayoutEffect(()=>place(true));
+  useEffect(()=>{
+    const resize=new ResizeObserver(()=>place(false));
+    resize.observe(group.current!);
+    return ()=>resize.disconnect();
+  },[place]);
+  return <div ref={group} className={"segments "+className} role="group" aria-label={label}>
+    {children}<i ref={mark} className="glider on" aria-hidden="true"/>
+  </div>
+}
+
+/* Destructive actions need a steady press. Letting go early drains the button. */
+const holdTime=1200;
+function HoldButton({label,busyLabel,icon,disabled,describe,onConfirm}:{
+  label:string;busyLabel:string;icon:ReactNode;disabled?:boolean;describe?:string;onConfirm:()=>Promise<boolean>;
+}){
+  const [phase,setPhase]=useState<"idle"|"holding"|"done">("idle");
+  const timer=useRef(0);
+  const pressed=useRef(false);
+  useEffect(()=>()=>clearTimeout(timer.current),[]);
+  const confirm=async()=>{
+    setPhase("done");
+    // Let the confirmation land before the panel or row goes away.
+    await new Promise(next=>setTimeout(next,360));
+    if(!await onConfirm())setPhase("idle");
+  };
+  const press=()=>{
+    if(phase!=="idle")return;
+    pressed.current=true;
+    setPhase("holding");
+    timer.current=window.setTimeout(()=>void confirm(),holdTime);
+  };
+  const letGo=()=>{
+    clearTimeout(timer.current);
+    setPhase(now=>now==="holding"?"idle":now);
+  };
+  const keyed=(key:string)=>key===" "||key==="Enter";
+  return <button type="button" className={"hold "+phase} disabled={disabled&&phase!=="done"} aria-label={describe}
+    style={{"--hold":holdTime+"ms"} as CSSProperties}
+    onPointerDown={e=>{
+      if(e.button)return;
+      // Touch keeps the pointer on the button. Release it so sliding off cancels.
+      if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);
+      press();
+    }}
+    onPointerUp={letGo} onPointerLeave={letGo} onPointerCancel={letGo} onBlur={letGo} onContextMenu={e=>e.preventDefault()}
+    onKeyDown={e=>{if(keyed(e.key)){e.preventDefault();if(!e.repeat)press()}}}
+    onKeyUp={e=>{if(keyed(e.key)){e.preventDefault();letGo()}}}
+    onClick={()=>{
+      // Voice and switch control send a click with no press before it.
+      if(!pressed.current&&phase==="idle")void confirm();
+      pressed.current=false;
+    }}>
+    {icon}<span>{phase==="done"?busyLabel:label}</span>
+  </button>
+}
+function Bin(){
+  return <svg className="bin" viewBox="0 0 24 24" aria-hidden="true">
+    <g><path d="M3.5 6h17"/><path d="M8.5 6V4.2A1.7 1.7 0 0 1 10.2 2.5h3.6a1.7 1.7 0 0 1 1.7 1.7V6"/></g>
+    <path d="M18.7 6v13.3a2 2 0 0 1-2 2H7.3a2 2 0 0 1-2-2V6"/><path d="M10 11v5.5M14 11v5.5"/>
+  </svg>
+}
+
 function Drawer({close,title,children,locked=false}:{close:()=>void;title:string;children:ReactNode;locked?:boolean}) {
   const ref=useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const dialog=ref.current!;
     dialog.showModal();
+    dialog.querySelector("h2")?.focus();
     return ()=>dialog.close();
   },[]);
   return <dialog aria-label={title} ref={ref} onCancel={e=>{e.preventDefault();if(!locked)close()}}
     onClick={e=>{if(!locked && e.target===ref.current && e.clientX < ref.current!.getBoundingClientRect().left)close()}}>
     <div className="drawer">
-      <div className="drawerTop"><h2>{title}</h2><button disabled={locked} className="icon" aria-label="Close panel" onClick={close}><X/></button></div>
+      <div className="drawerTop"><h2 tabIndex={-1}>{title}</h2><button disabled={locked} className="icon" aria-label="Close panel" onClick={close}><X/></button></div>
       {children}
     </div>
   </dialog>
@@ -47,8 +147,8 @@ function Drawer({close,title,children,locked=false}:{close:()=>void;title:string
 
 type Panel="details"|"edit"|"reschedule"|"decline"|"add";
 type Save=(payload:object,notice:string)=>Promise<void>;
-function RecordPanel({item:r,close,save,records}:{item?:Appointment;close:()=>void;save:Save;records:Appointment[]}){
-  const [view,setView]=useState<Panel>(r?"details":"add");
+function RecordPanel({item:r,start,close,save,records}:{item?:Appointment;start:Panel;close:()=>void;save:Save;records:Appointment[]}){
+  const [view,setView]=useState<Panel>(start);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [date,setDate]=useState(r?.date||today());
@@ -59,22 +159,23 @@ function RecordPanel({item:r,close,save,records}:{item?:Appointment;close:()=>vo
   const taken=appointments.some(x=>x.time===time);
   const go=(page:Panel)=>{setView(page);setDate(r?.date||today());setTime(r?.time||"");setError("")};
   const send=async(status:Status,fields:Record<string,unknown>={})=>{
-    if(busy)return;
+    if(busy)return false;
     setError("");setBusy(true);
-    const previous=r?{name:r.name,phone:r.phone,vehicle:r.vehicle,coverage:r.coverage,shade:r.shade,date:r.date,time:r.time,notes:r.notes,internal:r.internal,version:r.version}:{};
     try {
-      await save({action:r?"edit":"add",id,...previous,...fields,status},
-        !r?"Appointment added":view==="edit"?"Changes saved":status==="Pending"?"Request reopened":"Appointment "+status.toLowerCase());
+      await save({action:r?"edit":"add",id,...(r?snapshot(r):{}),...fields,status},
+        !r?"Appointment added":view==="edit"?"Changes saved":outcome(status));
       close();
-    }catch(err){setError((err as Error).message);setBusy(false)}
+      return true;
+    }catch(err){setError((err as Error).message);setBusy(false);return false}
   };
-  const submit=(e:FormEvent<HTMLFormElement>)=>{
+  const form=useRef<HTMLFormElement>(null);
+  const entries=()=>Object.fromEntries(new FormData(form.current!));
+  const submit=(e:FormEvent)=>{
     e.preventDefault();
-    const fields=Object.fromEntries(new FormData(e.currentTarget));
-    const status=view==="reschedule"?"Rescheduled":view==="decline"?"Declined":r?.status||fields.status as Status;
-    void send(status,fields);
+    if(view==="decline")return;
+    const fields=entries();
+    void send(view==="reschedule"?"Rescheduled":r?.status||fields.status as Status,fields);
   };
-  const contact=r?.phone.replace(/[^+\d]/g,"");
   const schedule=view==="add"||view==="reschedule";
   const errorBox=error?<p role="alert" className="error">{error}</p>:null;
   return <Drawer title={title} close={close} locked={busy}>
@@ -82,7 +183,7 @@ function RecordPanel({item:r,close,save,records}:{item?:Appointment;close:()=>vo
       <div className="scroll" key="summary">
         <div className="row between"><Badge status={r.status}/><small>Added {stamp(r.created)}</small></div>
         <h3 className="name">{r.name}</h3>
-        <div className="row contact"><a href={"tel:"+contact}><Phone/>{r.phone}</a><a href={"sms:"+contact}><MessageSquare/>Text</a>
+        <div className="row contact"><a href={"tel:"+dial(r)}><Phone/>{r.phone}</a><a href={"sms:"+dial(r)}><MessageSquare/>Text</a>
           <button onClick={()=>go("edit")}><Pencil/>Edit</button></div>
         <div className="service">
           <div className="row"><CalendarDays/><div><b>{slotDate(r.date)}</b><span>{clock(r.time)} Pacific time</span></div></div>
@@ -102,11 +203,11 @@ function RecordPanel({item:r,close,save,records}:{item?:Appointment;close:()=>vo
           {r.status!=="Completed" && r.status!=="Declined" && <button className="danger" disabled={busy} onClick={()=>go("decline")}>Decline</button>}
           {r.status!=="Completed" && <button disabled={busy} onClick={()=>go("reschedule")}><CalendarClock/>Reschedule</button>}
           {r.status==="Pending" && <button disabled={busy||taken} className="primary" onClick={()=>send("Approved")}><Check/>Approve</button>}
-          {reserved(r.status) && when(r)<=localNow() && <button disabled={busy} className="primary" onClick={()=>send("Completed")}>Complete</button>}
+          {due(r) && <button disabled={busy} className="primary" onClick={()=>send("Completed")}>Complete</button>}
           {(r.status==="Declined"||r.status==="Completed") && <button disabled={busy} onClick={()=>send("Pending")}>Reopen</button>}
         </div>
       </div>
-    </>:<form onSubmit={submit} key={view}>
+    </>:<form ref={form} onSubmit={submit} key={view}>
       <div className="scroll fields">
         {r && <div><h3>{r.name}</h3><p>{r.vehicle} · {slotDate(r.date)} at {clock(r.time)} PT</p></div>}
         {view==="decline" && <p>Declining releases this time. The request stays in the appointment history. Please contact the customer directly.</p>}
@@ -132,10 +233,11 @@ function RecordPanel({item:r,close,save,records}:{item?:Appointment;close:()=>vo
         <label>Private staff notes<textarea name="internal" maxLength={1200} rows={4} defaultValue={r?.internal} placeholder="Visible to your team only"/></label>
       </div>
       <div className="bottom">{errorBox}<div className="row actions">
-        <button type="button" disabled={busy} onClick={()=>r?go("details"):close()}>Cancel</button>
-        <button className={view==="decline"?"decline":"primary"} disabled={busy || (view==="reschedule" && (taken || (date===r?.date&&time===r?.time)))}>
-          {busy?"Saving…":view==="decline"?"Confirm decline":view==="reschedule"?"Reserve new time":view==="add"?"Add appointment":"Save changes"}
-        </button>
+        <button type="button" disabled={busy} onClick={()=>view===start?close():go("details")}>Cancel</button>
+        {view==="decline"?<HoldButton label="Hold to decline" busyLabel="Declining…" icon={<CalendarX/>} disabled={busy} onConfirm={()=>send("Declined",entries())}/>:
+          <button className="primary" disabled={busy || (view==="reschedule" && (taken || (date===r?.date&&time===r?.time)))}>
+            {busy?<><LoaderCircle className="spin"/>Saving…</>:view==="reschedule"?"Reserve new time":view==="add"?"Add appointment":"Save changes"}
+          </button>}
       </div></div>
     </form>}
   </Drawer>
@@ -145,11 +247,10 @@ function Team({data,close,save}:{data:Board;close:()=>void;save:Save}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [updated,setUpdated]=useState("");
-  const [selected,setSelected]=useState<Member|null>(null);
   const update=async(action:string,account:object)=>{
     setBusy(true);setError("");setUpdated("");
-    try{await save({action,...account},action==="grant"?"Dashboard access granted":"Access removed");setSelected(null);setUpdated(action==="grant"?"Access granted. The account is listed below.":"Access removed.")}
-    catch(e){setError((e as Error).message)}
+    try{await save({action,...account},action==="grant"?"Dashboard access granted":"Access removed");setUpdated(action==="grant"?"Access granted. The account is listed below.":"Access removed.");return true}
+    catch(e){setError((e as Error).message);return false}
     finally{setBusy(false)}
   };
   return <Drawer title="Team access" close={close} locked={busy}>
@@ -166,17 +267,56 @@ function Team({data,close,save}:{data:Board;close:()=>void;save:Save}){
       </form>
       {error && <p role="alert" className="error">{error}</p>}
       {updated && <p className="info" role="status">{updated}</p>}
-      <h4>Team members · {data.team.length}</h4>
+      <h3 className="label">Team members · {data.team.length}</h3>
       {!data.team.length && <p>No additional accounts have been added.</p>}
       {data.team.map(person=><div className="row between" key={person.email}>
         <div><b>{person.email}</b><small>{person.role}</small></div>
-        {(data.user.role==="Owner"||person.role==="Employee") && (selected===person?
-          <div className="row"><button disabled={busy} className="danger" onClick={()=>update("remove",person)}>Remove</button>
-            <button className="icon" aria-label="Cancel removal" onClick={()=>setSelected(null)}><X/></button></div>:
-          <button disabled={busy} className="icon danger" aria-label={"Remove "+person.email} onClick={()=>setSelected(person)}><Trash2/></button>)}
+        {(data.user.role==="Owner"||person.role==="Employee") &&
+          <HoldButton label="Hold to remove" busyLabel="Removing…" describe={"Hold to remove "+person.email} icon={<Bin/>} disabled={busy} onConfirm={()=>update("remove",person)}/>}
       </div>)}
     </div>
   </Drawer>
+}
+
+/* Opens out of the button that was pressed, and one highlight follows the pointer or arrow keys. */
+function RowMenu({item:r,taken,busy,show,run}:{
+  item:Appointment;taken:boolean;busy:boolean;show:(view:Panel)=>void;run:(status:Status)=>void;
+}){
+  const trigger=useRef<HTMLButtonElement>(null);
+  const mark=useRef<HTMLElement>(null);
+  const leaving=useRef(0);
+  const follow=(el:HTMLElement)=>{
+    const pill=mark.current,item=el.closest<HTMLElement>("[role=menuitem]");
+    clearTimeout(leaving.current);
+    if(!pill)return;
+    // Between two items focus rests on the menu for a moment, so do not fade out at once.
+    if(!item){leaving.current=window.setTimeout(()=>pill.classList.remove("on"),70);return}
+    const first=!pill.classList.contains("on");
+    if(first)pill.style.transition="none";
+    Object.assign(pill.style,{top:item.offsetTop+"px",height:item.offsetHeight+"px"});
+    if(first){pill.getBoundingClientRect();pill.style.transition=""}
+    pill.classList.toggle("warn",item.classList.contains("danger"));
+    pill.classList.add("on");
+  };
+  // Focus the row first, so closing the panel returns there.
+  const open=(view:Panel)=>()=>{trigger.current?.focus();show(view)};
+  return <DropdownMenu.Root modal={false}>
+    <DropdownMenu.Trigger asChild><button ref={trigger} disabled={busy} className="icon more" aria-label={"Actions for "+r.name}>
+      {busy?<LoaderCircle className="spin"/>:<Ellipsis/>}</button></DropdownMenu.Trigger>
+    <DropdownMenu.Portal><DropdownMenu.Content className="menu" align="end" sideOffset={5} collisionPadding={12} loop onFocus={e=>follow(e.target)}>
+      <i ref={mark} className="glider" aria-hidden="true"/>
+      {r.status==="Pending" && <DropdownMenu.Item disabled={taken} onSelect={()=>run("Approved")}><Check/>{taken?"Time already reserved":"Approve"}</DropdownMenu.Item>}
+      {due(r) && <DropdownMenu.Item onSelect={()=>run("Completed")}><CheckCheck/>Mark completed</DropdownMenu.Item>}
+      {(r.status==="Declined"||r.status==="Completed") && <DropdownMenu.Item onSelect={()=>run("Pending")}><RotateCcw/>Reopen</DropdownMenu.Item>}
+      {r.status!=="Completed" && <DropdownMenu.Item onSelect={open("reschedule")}><CalendarClock/>Reschedule</DropdownMenu.Item>}
+      <DropdownMenu.Item onSelect={open("edit")}><Pencil/>Edit</DropdownMenu.Item>
+      <DropdownMenu.Separator/>
+      <DropdownMenu.Item asChild><a href={"tel:"+dial(r)}><Phone/>Call {r.name.split(" ")[0]}</a></DropdownMenu.Item>
+      <DropdownMenu.Item asChild><a href={"sms:"+dial(r)}><MessageSquare/>Text</a></DropdownMenu.Item>
+      {r.status!=="Completed" && r.status!=="Declined" && <><DropdownMenu.Separator/>
+        <DropdownMenu.Item className="danger" onSelect={open("decline")}><CalendarX/>Decline</DropdownMenu.Item></>}
+    </DropdownMenu.Content></DropdownMenu.Portal>
+  </DropdownMenu.Root>
 }
 
 type View="All requests"|"Pending"|"Today"|"Upcoming"|"Schedule";
@@ -184,13 +324,15 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
   const [board,setBoard]=useState<Board|null>(null);
   const [auth,setAuth]=useState(0);
   const [warning,setWarning]=useState("");
-  const [notice,setNotice]=useState("");
+  const [notice,setNotice]=useState<{text:string;failed?:boolean}|null>(null);
   const [pending,setPending]=useState(false);
   const [query,setQuery]=useState("");
   const [status,setStatus]=useState("All statuses");
   const [view,setView]=useState<View>("All requests");
   const [day,setDay]=useState(today);
-  const [panel,setPanel]=useState<"team"|"add"|Appointment|null>(null);
+  const [panel,setPanel]=useState<"team"|"add"|{item:Appointment;view:Panel}|null>(null);
+  const [working,setWorking]=useState("");
+  const search=useRef<HTMLInputElement>(null);
   const generation=useRef(0);
   const closePanel=()=>{
     const drawer=document.querySelector<HTMLDialogElement>("dialog[open]");
@@ -229,9 +371,19 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
   },[refresh]);
   useEffect(()=>{
     if(!notice)return;
-    const timer=setTimeout(()=>setNotice(""),3600);
+    const timer=setTimeout(()=>setNotice(null),notice.failed?7000:3600);
     return ()=>clearTimeout(timer);
   },[notice]);
+  useEffect(()=>{
+    const find=(e:KeyboardEvent)=>{
+      if(!(e.metaKey||e.ctrlKey)||e.altKey||e.shiftKey||e.key.toLowerCase()!=="k"||!search.current||document.querySelector("dialog[open]"))return;
+      e.preventDefault();
+      search.current.focus();
+      search.current.select();
+    };
+    document.addEventListener("keydown",find);
+    return ()=>document.removeEventListener("keydown",find);
+  },[]);
   const save:Save=async(payload,msg)=>{
     let res;
     try{
@@ -241,9 +393,15 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
     const result=await res.json().catch(()=>({})) as {ok?:boolean;error?:string};
     if(!res.ok||!result.ok)throw new Error(result.error||"Unable to confirm the change. Please refresh.");
     await refresh();
-    setNotice(msg);
+    setNotice({text:msg});
   };
-  const home=<a className="brand" href="/" aria-label="Fresh Tints website"><img src="/mark.svg" alt=""/>FRESH<span>TINTS</span></a>;
+  const run=async(r:Appointment,next:Status)=>{
+    setWorking(r.id);
+    try{await save({action:"edit",id:r.id,...snapshot(r),status:next},outcome(next))}
+    catch(e){setNotice({text:(e as Error).message,failed:true})}
+    finally{setWorking("")}
+  };
+  const home=<a className="brand" href="/" aria-label="FreshTints website"><img src="/mark.svg" alt=""/>FRESH<span>TINTS</span></a>;
   if(!board)return <main className="gate"><ThemeToggle/>{home}<section>
     {auth?<><LockKeyhole/><h1>{auth===401?"Staff sign in":"Staff access required"}</h1>
       <p>{auth===401?"Sign in with the ChatGPT account your manager approved.":"Ask your manager to grant dashboard access to your signed-in email."}</p>
@@ -299,10 +457,10 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
         </button>)}
       </div>
       <div className="row between sectionHead">
-        <div className="tabs" role="group" aria-label="View">
+        <Segments label="View" className="tabs">
           <button aria-pressed={!calendar} onClick={()=>change("All requests")}><Inbox/>Requests</button>
           <button aria-pressed={calendar} onClick={()=>change("Schedule")}><CalendarDays/>Schedule</button>
-        </div>
+        </Segments>
         <button className="clear sync" aria-label="Refresh appointments" disabled={pending} onClick={refresh}><RefreshCw className={pending?"spin":""}/><span>Refresh</span></button>
       </div>
       {warning && <p className="error" role="alert">{warning}</p>}
@@ -315,13 +473,14 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
             <div className="row"><button onClick={()=>setDay(current)}>Today</button>
               <input aria-label="Schedule date" type="date" value={day} onChange={e=>{if(e.target.value)setDay(e.target.value)}}/></div>
           </div>
-          <div className="week">{days.map(d=><button key={d} aria-pressed={d===day} onClick={()=>setDay(d)}>
+          <Segments label="Day" className="week">{days.map((d,i)=><button key={i} aria-pressed={d===day} aria-current={d===current?"date":undefined} onClick={()=>setDay(d)}>
             {slotDate(d,{weekday:"short"})}<strong>{d.slice(8)}</strong>
             <i className={records.some(x=>x.date===d&&reserved(x.status))?"dot":""}/>
-          </button>)}</div>
+          </button>)}</Segments>
         </div>}
         <div className="row filters">
-          <label className="search"><Search/><input type="search" aria-label="Search appointments" value={query} placeholder="Search name, phone, or vehicle" onChange={e=>setQuery(e.target.value)}/></label>
+          <label className="search"><Search/><input ref={search} type="search" aria-label="Search appointments" value={query} placeholder="Search name, phone, or vehicle" onChange={e=>setQuery(e.target.value)}/>
+            {!query && <kbd aria-hidden="true">{/Mac|iPhone|iPad/.test(navigator.platform)?"⌘K":"Ctrl K"}</kbd>}</label>
           {(view==="All requests"||view==="Pending")?<label className="status"><ListFilter/>
             <select aria-label="Filter by status" value={view==="Pending"?"Pending":status} onChange={e=>{setView("All requests");setStatus(e.target.value)}}>
               <option>All statuses</option>{statuses.map(s=><option key={s}>{s}</option>)}
@@ -329,12 +488,15 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
         </div>
         <div className="columns head" aria-hidden="true"><span>Customer</span><span>Vehicle & service</span><span>Appointment · PT</span><span>Status</span><span/></div>
         <div className="listing" key={view+status+(calendar?day:"")}>
-          {rows.map((r,i)=><button key={r.id} className="columns entry" style={{animationDelay:Math.min(i*28,140)+"ms"}} onClick={()=>setPanel(r)}>
-            <span className="person row"><span className="avatar">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.phone}</small></span></span>
+          {rows.map((r,i)=><div key={r.id} className="columns entry" style={{animationDelay:Math.min(i*28,140)+"ms"}}>
+            <button className="cover" aria-label={"Open appointment for "+r.name} onClick={()=>setPanel({item:r,view:"details"})}/>
+            <span className="person row"><span className="avatar" aria-hidden="true">{initials(r.name)}</span><span><b>{r.name}</b><small>{r.phone}</small></span></span>
             <span className="vehicle"><b>{r.vehicle}</b><small>{coverage(r)} · {tint(r)}</small></span>
             <span className="date"><b>{slotDate(r.date)}</b><small>{clock(r.time)}</small></span>
-            <Badge status={r.status}/><ChevronRight/>
-          </button>)}
+            <Badge status={r.status}/>
+            <RowMenu item={r} busy={working===r.id} taken={records.some(x=>x.id!==r.id&&x.date===r.date&&x.time===r.time&&reserved(x.status))}
+              show={next=>setPanel({item:r,view:next})} run={next=>void run(r,next)}/>
+          </div>)}
           {!rows.length && <div className="empty">
             <span>{filtered?<Search/>:calendar?<CalendarDays/>:view==="Pending"?<CheckCheck/>:<Inbox/>}</span>
             <h2>{filtered?"No matches":calendar||view==="Today"?"No appointments this day":view==="Pending"?"All caught up":view==="Upcoming"?"No upcoming bookings":"No requests yet"}</h2>
@@ -346,7 +508,9 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
       </section>
       <div className="legend row between"><span>{rows.length} {rows.length===1?"appointment":"appointments"}</span><span>{user.role} · Costa Mesa, CA</span></div>
     </main>
-    {panel==="team"?<Team data={board} save={save} close={closePanel}/>:panel?<RecordPanel item={panel==="add"?undefined:panel} records={records} save={save} close={closePanel}/>:null}
-    {notice && <div className="toast" role="status"><Check/>{notice}</div>}
+    {panel==="team"?<Team data={board} save={save} close={closePanel}/>:
+      panel==="add"?<RecordPanel start="add" records={records} save={save} close={closePanel}/>:
+      panel?<RecordPanel item={panel.item} start={panel.view} records={records} save={save} close={closePanel}/>:null}
+    {notice && <div className={notice.failed?"toast failed":"toast"} role={notice.failed?"alert":"status"}>{notice.failed?<CircleAlert/>:<DrawnCheck/>}{notice.text}</div>}
   </>;
 }
