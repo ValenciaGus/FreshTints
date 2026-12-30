@@ -590,7 +590,9 @@ $("#views")
 
 const dateInput = form.elements.date;
 function updateDate() {
-  dateInput.min = new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Los_Angeles" }).format(new Date());
+  const day = ahead => new Intl.DateTimeFormat("sv-SE", { timeZone: "America/Los_Angeles" }).format(Date.now() + ahead * 864e5);
+  dateInput.min = day(0);
+  dateInput.max = day(365);
 }
 updateDate();
 dateInput.addEventListener("focus", updateDate);

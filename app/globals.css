@@ -108,6 +108,8 @@ nav .avatar{background:#112b52;color:white;margin-left:3px}
 .empty p{margin:8px 0 20px;font-size:.96rem}
 .empty a,.empty button{font-size:.94rem;color:var(--blue)}
 .empty a svg{width:16px;height:16px}
+.older{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 18px;border-top:1px solid var(--line);padding:16px 20px}
+.older p{margin:0;font-size:.93rem;text-align:center}
 .legend{font-size:.85rem;padding:16px 3px 45px}
 .calendar{padding:22px 22px 0}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:18px 0 3px}

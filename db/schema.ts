@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { index, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const appointments = sqliteTable("appointments", {
   id: text("id").primaryKey(),
@@ -19,6 +19,7 @@ export const appointments = sqliteTable("appointments", {
   version: integer("version").notNull().default(1),
 }, (table) => [
   uniqueIndex("reserved_start").on(table.date,table.time).where(sql`status IN ('Approved','Rescheduled')`),
+  index("appointments_created").on(table.created),
 ]);
 
 export const team = sqliteTable("team", {
@@ -26,3 +27,20 @@ export const team = sqliteTable("team", {
   role: text("role").notNull(),
   created: integer("created").notNull(),
 });
+
+// Who gave or removed dashboard access. Rows are only ever added.
+export const accessLog = sqliteTable("access_log", {
+  id: integer("id").primaryKey(),
+  at: integer("at").notNull(),
+  actor: text("actor").notNull(),
+  action: text("action").notNull(),
+  email: text("email").notNull(),
+  role: text("role").notNull(),
+});
+
+// How often each visitor, phone number and the whole site has sent a request lately. See lib/limits.ts.
+export const limits = sqliteTable("limits", {
+  key: text("key").primaryKey(),
+  hits: integer("hits").notNull(),
+  expires: integer("expires").notNull(),
+}, (table) => [index("limits_expires").on(table.expires)]);

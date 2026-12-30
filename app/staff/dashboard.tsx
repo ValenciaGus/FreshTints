@@ -9,7 +9,7 @@ import {
   ChevronLeft, ChevronRight, CircleAlert, Clock3, Ellipsis, Inbox, ListFilter, LoaderCircle, LockKeyhole, LogOut,
   MessageSquare, Pencil, Phone, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, Users, X,
 } from "lucide-react";
-import { coverages, shades, statuses, localNow, pacific, reserved, today, when } from "../../lib/booking";
+import { coverages, shades, statuses, localNow, pacific, reserved, today, validDate, when } from "../../lib/booking";
 import type { Appointment, Board, Status } from "../../lib/booking";
 
 const endpoint = "/api/appointments";
@@ -274,6 +274,9 @@ function Team({data,close,save}:{data:Board;close:()=>void;save:Save}){
         {(data.user.role==="Owner"||person.role==="Employee") &&
           <HoldButton label="Hold to remove" busyLabel="Removing…" describe={"Hold to remove "+person.email} icon={<Bin/>} disabled={busy} onConfirm={()=>update("remove",person)}/>}
       </div>)}
+      {data.changes.length>0 && <div><h3 className="label">Recent access changes</h3>
+        <ol className="history">{data.changes.map(c=><li key={c.at+c.action+c.email}><b>{c.action}</b> · {c.email}
+          <small>{c.role} · by {c.actor} · {stamp(c.at)} PT</small></li>)}</ol></div>}
     </div>
   </Drawer>
 }
@@ -334,6 +337,7 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
   const [working,setWorking]=useState("");
   const search=useRef<HTMLInputElement>(null);
   const generation=useRef(0);
+  const pages=useRef(1);
   const closePanel=()=>{
     const drawer=document.querySelector<HTMLDialogElement>("dialog[open]");
     if(!drawer || window.matchMedia("(prefers-reduced-motion: reduce)").matches){
@@ -350,7 +354,7 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
     const token=++generation.current;
     setPending(true);
     try {
-      const res=await fetch(endpoint,{cache:"no-store"});
+      const res=await fetch(endpoint+"?pages="+pages.current,{cache:"no-store"});
       if(token!==generation.current)return;
       if(res.status===401||res.status===403){
         setAuth(res.status); setBoard(null); setPanel(null);return;
@@ -367,7 +371,10 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
     const sync=()=>{if(!document.hidden)void refresh()};
     const timer=setInterval(sync,45000);
     document.addEventListener("visibilitychange",sync);
-    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",sync)};
+    // The Back button can restore this page after its owner has signed out, so check again before showing anything.
+    const restored=(e:PageTransitionEvent)=>{if(e.persisted){setBoard(null);setPanel(null);void refresh()}};
+    window.addEventListener("pageshow",restored);
+    return ()=>{clearInterval(timer);document.removeEventListener("visibilitychange",sync);window.removeEventListener("pageshow",restored)};
   },[refresh]);
   useEffect(()=>{
     if(!notice)return;
@@ -453,7 +460,7 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
       </div>
       <div className="cards">
         {cards.map(({title,Icon})=><button key={title} aria-pressed={view===title} onClick={()=>change(title)}>
-          <span className="metric"><Icon/></span><span>{title}<strong>{groups[title].length}</strong></span>
+          <span className="metric"><Icon/></span><span>{title}<strong>{groups[title].length}{board.more&&(title==="All requests"||title==="Pending")&&"+"}</strong></span>
         </button>)}
       </div>
       <div className="row between sectionHead">
@@ -471,7 +478,7 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
               <button className="icon" aria-label="Next week" onClick={()=>setDay(shift(day,7))}><ChevronRight/></button>
               <b>{slotDate(day,{month:"long",year:"numeric"})}</b></div>
             <div className="row"><button onClick={()=>setDay(current)}>Today</button>
-              <input aria-label="Schedule date" type="date" value={day} onChange={e=>{if(e.target.value)setDay(e.target.value)}}/></div>
+              <input aria-label="Schedule date" type="date" value={day} onChange={e=>{if(validDate(e.target.value))setDay(e.target.value)}}/></div>
           </div>
           <Segments label="Day" className="week">{days.map((d,i)=><button key={i} aria-pressed={d===day} aria-current={d===current?"date":undefined} onClick={()=>setDay(d)}>
             {slotDate(d,{weekday:"short"})}<strong>{d.slice(8)}</strong>
@@ -505,6 +512,8 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
               view==="All requests"?<a href="/#book">View booking form<ArrowUpRight/></a>:<button onClick={()=>change("All requests")}>View all requests</button>}
           </div>}
         </div>
+        {board.more && <div className="older"><p>Showing the newest requests and every upcoming appointment.</p>
+          <button disabled={pending} onClick={()=>{pages.current++;void refresh()}}>Show older requests</button></div>}
       </section>
       <div className="legend row between"><span>{rows.length} {rows.length===1?"appointment":"appointments"}</span><span>{user.role} · Costa Mesa, CA</span></div>
     </main>

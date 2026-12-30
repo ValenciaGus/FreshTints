@@ -12,7 +12,8 @@ export type Appointment = Fields & {
 };
 export type Role = "Owner"|"Manager"|"Employee";
 export type Member = {email:string; role:Role};
-export type Board = {user:Member; records:Appointment[]; team:Member[]};
+export type Change = {at:number; actor:string; action:string; email:string; role:string};
+export type Board = {user:Member; records:Appointment[]; more:boolean; team:Member[]; changes:Change[]};
 export const reserved = (s:Status) => s==="Approved" || s==="Rescheduled";
 export const pacific = "America/Los_Angeles";
 export function localNow(now = new Date()) {
