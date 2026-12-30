@@ -1,0 +1,49 @@
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #f3f7ff;
+  --blue: #87baff;
+  --action: #155cce;
+  --canvas: #090f19;
+  --surface: #111d2d;
+  --raised: #19283d;
+  --line: #2b3c53;
+  --control-line: #526984;
+  --caption: #b8c8df;
+  --focus: #9aceff;
+  background: var(--canvas);
+  color: var(--ink);
+}
+[data-theme="dark"] :focus-visible {outline-color:var(--focus)}
+[data-theme="dark"] :is(header,.gate) .brand img {filter:brightness(0) invert(1)}
+[data-theme="dark"] ::selection {background:#225db1;color:white}
+button.theme-toggle {
+  position:relative;display:inline-grid;place-items:center;flex:none;
+  width:42px;height:42px;min-height:0;padding:0;gap:0;cursor:pointer;
+  color:#24476e;background:#edf3fc;border:1px solid #d6e3f4;border-radius:50%;
+  transition:color .2s,background-color .2s,border-color .2s;
+}
+button.theme-toggle:hover {color:#084eb2;background:#dfeeff;border-color:#b3ceef}
+[data-theme="dark"] button.theme-toggle {background:#1d324d;color:#ffdb92;border-color:#3a5272}
+[data-theme="dark"] button.theme-toggle:hover {background:#294569;color:#ffe5ad;border-color:#5c789b}
+.theme-toggle svg {
+  width:20px;height:20px;position:absolute;inset:0;margin:auto;
+  fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.85;
+}
+.theme-toggle span {position:absolute;inset:0;border-radius:50%}
+.theme-toggle .sun-icon,[data-theme="dark"] .theme-toggle .moon-icon {display:none}
+[data-theme="dark"] .theme-toggle .sun-icon {display:block}
+@media (prefers-reduced-motion:no-preference){
+  .theme-toggle svg {animation:light-in .38s cubic-bezier(.22,.72,.22,1)}
+}
+@keyframes light-in {from{transform:rotate(-32deg) scale(.78)}}
+@media(max-width:760px){
+  button.theme-toggle {width:38px;height:38px}
+  .theme-toggle svg {width:19px;height:19px}
+}
+@media (forced-colors:active){
+  button.theme-toggle {border-color:ButtonText}
+}
+.theme-toggle b {
+  position:absolute; width:1px; height:1px; overflow:hidden;
+  clip-path:inset(50%); white-space:nowrap;
+}
