@@ -9,8 +9,8 @@ import {
   ChevronLeft, ChevronRight, CircleAlert, Clock3, Ellipsis, Inbox, ListFilter, LoaderCircle, LockKeyhole, LogOut,
   MessageSquare, Pencil, Phone, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, Users, X,
 } from "lucide-react";
-import { coverages, shades, statuses, localNow, pacific, reserved, today, validDate, when } from "../../lib/booking";
-import type { Appointment, Board, Status } from "../../lib/booking";
+import { coverages, roles, shades, statuses, localNow, pacific, reserved, today, validDate, when } from "../../lib/booking";
+import type { Appointment, Board, Member, Role, Status } from "../../lib/booking";
 
 const endpoint = "/api/appointments";
 const slotDate=(s:string, options:Intl.DateTimeFormatOptions={weekday:"short",month:"short",day:"numeric",year:"numeric"})=>
@@ -38,6 +38,24 @@ function ThemeToggle(){
     </svg></i>
   </button>;
 }
+
+/* Google's own logo and colors. Its rules do not allow changing them. */
+function GoogleLogo(){
+  return <svg viewBox="0 0 48 48" aria-hidden="true">
+    <path fill="#ea4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+    <path fill="#4285f4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+    <path fill="#fbbc05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+    <path fill="#34a853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+  </svg>
+}
+/* Why a sign-in did not work. The server sends only the name, so a link can never put its own words on this page. */
+const problems=new Map([
+  ["denied","That Google account isn’t on the team. Ask an owner or manager to add it, or choose a different account."],
+  ["outside","Staff accounts need a Gmail or Google Workspace address. Please choose a different Google account."],
+  ["again","Sign-in didn’t finish. Please try again, and check that your browser allows cookies."],
+  ["busy","Too many sign-in attempts. Please try again in an hour."],
+  ["setup","Google sign-in isn’t ready yet. The owner needs to check its settings."],
+]);
 
 function Badge({status}:{status:Status}){
   return <span className={"badge "+status}><i/>{status}</span>
@@ -243,37 +261,64 @@ function RecordPanel({item:r,start,close,save,records}:{item?:Appointment;start:
   </Drawer>
 }
 
+const teamResults={
+  grant:["Dashboard access granted","Access granted. The account is listed below."],
+  change:["Role changed","Role changed. It applies right away."],
+  remove:["Access removed","Access removed."],
+};
+type TeamUpdate=(action:keyof typeof teamResults,account:object)=>Promise<boolean>;
+
+/* Owners can pick another role here. It counts only once it is saved, so a slip of the finger changes nothing. */
+function TeamMember({person:{email,role,main},user,busy,update}:{person:Member;user:Member;busy:boolean;update:TeamUpdate}){
+  const [picked,setPicked]=useState<Role|null>(null);
+  const picker=useRef<HTMLSelectElement>(null);
+  const you=email===user.email, owner=user.role==="Owner", fixed=main||you;
+  const saveRole=async()=>{
+    // The button leaves once the role is saved, so keep the keyboard on the list.
+    picker.current?.focus();
+    if(await update("change",{email,role,to:picked}))setPicked(null);
+  };
+  return <div className="row between member">
+    <div><b>{email}</b>
+      {owner&&!fixed?<span className="row">
+        <select ref={picker} aria-label={"Role for "+email} value={picked??role} onChange={e=>setPicked(e.target.value as Role)}>
+          {roles.map(r=><option key={r}>{r}</option>)}
+        </select>
+        {picked&&picked!==role&&<button className="primary" disabled={busy} onClick={saveRole}>Save role</button>}
+      </span>:<small>{role}{you?" · You":main?" · Main account":""}</small>}
+    </div>
+    {!fixed&&(owner||role==="Employee") &&
+      <HoldButton label="Hold to remove" busyLabel="Removing…" describe={"Hold to remove "+email} icon={<Bin/>} disabled={busy} onConfirm={()=>update("remove",{email,role})}/>}
+  </div>
+}
+
 function Team({data,close,save}:{data:Board;close:()=>void;save:Save}){
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [updated,setUpdated]=useState("");
-  const update=async(action:string,account:object)=>{
+  const update:TeamUpdate=async(action,account)=>{
     setBusy(true);setError("");setUpdated("");
-    try{await save({action,...account},action==="grant"?"Dashboard access granted":"Access removed");setUpdated(action==="grant"?"Access granted. The account is listed below.":"Access removed.");return true}
+    const [toast,note]=teamResults[action];
+    try{await save({action,...account},toast);setUpdated(note);return true}
     catch(e){setError((e as Error).message);return false}
     finally{setBusy(false)}
   };
   return <Drawer title="Team access" close={close} locked={busy}>
     <div className="scroll fields">
       <div className="row"><ShieldCheck/><b>{data.user.role} · {data.user.email}</b></div>
-      <p>Employees can manage all appointments. Managers can also add and remove employees. Only the owner can grant manager access.</p>
-      <p>Use the email on each person’s ChatGPT account. They also need access to the site. No invitation is sent here.</p>
+      <p>Employees can manage all appointments. Managers can also add and remove employees. Owners can manage everyone’s access.</p>
+      <p>Use the Gmail or Google Workspace address each person signs in with. No invitation is sent here.</p>
       <form className="fields" onSubmit={e=>{
         e.preventDefault();const form=e.currentTarget;void update("grant",Object.fromEntries(new FormData(form)));
       }}>
-        <label>Account email<input type="email" name="email" required placeholder="name@company.com" maxLength={254}/></label>
-        <label>Role<select name="role"><option>Employee</option>{data.user.role==="Owner"&&<option>Manager</option>}</select></label>
+        <label>Google email<input type="email" name="email" required placeholder="name@gmail.com" maxLength={254}/></label>
+        <label>Role<select name="role">{roles.filter(r=>r==="Employee"||data.user.role==="Owner").map(r=><option key={r}>{r}</option>)}</select></label>
         <button className="primary" disabled={busy}><Plus/>Grant access</button>
       </form>
       {error && <p role="alert" className="error">{error}</p>}
       {updated && <p className="info" role="status">{updated}</p>}
       <h3 className="label">Team members · {data.team.length}</h3>
-      {!data.team.length && <p>No additional accounts have been added.</p>}
-      {data.team.map(person=><div className="row between" key={person.email}>
-        <div><b>{person.email}</b><small>{person.role}</small></div>
-        {(data.user.role==="Owner"||person.role==="Employee") &&
-          <HoldButton label="Hold to remove" busyLabel="Removing…" describe={"Hold to remove "+person.email} icon={<Bin/>} disabled={busy} onConfirm={()=>update("remove",person)}/>}
-      </div>)}
+      {data.team.map(person=><TeamMember key={person.email} person={person} user={data.user} busy={busy} update={update}/>)}
       {data.changes.length>0 && <div><h3 className="label">Recent access changes</h3>
         <ol className="history">{data.changes.map(c=><li key={c.at+c.action+c.email}><b>{c.action}</b> · {c.email}
           <small>{c.role} · by {c.actor} · {stamp(c.at)} PT</small></li>)}</ol></div>}
@@ -323,7 +368,7 @@ function RowMenu({item:r,taken,busy,show,run}:{
 }
 
 type View="All requests"|"Pending"|"Today"|"Upcoming"|"Schedule";
-export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string}){
+export default function Dashboard({signin}:{signin:string}){
   const [board,setBoard]=useState<Board|null>(null);
   const [auth,setAuth]=useState(0);
   const [warning,setWarning]=useState("");
@@ -408,11 +453,12 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
     catch(e){setNotice({text:(e as Error).message,failed:true})}
     finally{setWorking("")}
   };
+  const problem=problems.get(auth===403?"denied":signin);
   const home=<a className="brand" href="/" aria-label="FreshTints website"><img src="/mark.svg" alt=""/>FRESH<span>TINTS</span></a>;
   if(!board)return <main className="gate"><ThemeToggle/>{home}<section>
-    {auth?<><LockKeyhole/><h1>{auth===401?"Staff sign in":"Staff access required"}</h1>
-      <p>{auth===401?"Sign in with the ChatGPT account your manager approved.":"Ask your manager to grant dashboard access to your signed-in email."}</p>
-      <a className="primary" target="_top" href={auth===401?signIn:signOut}>{auth===401?"Sign in with ChatGPT":"Sign out"}</a>
+    {auth?<><LockKeyhole/><h1>{auth===403||signin==="denied"?"Staff access required":"Staff sign in"}</h1>
+      <p role={problem&&"alert"}>{problem??"Sign in with the Google account your manager approved."}</p>
+      <a className="google" target="_top" href="/auth/google"><GoogleLogo/>Sign in with Google</a>
     </>:warning?<><p role="alert">{warning}</p><button onClick={refresh}>Try again</button></>:<div className="row" role="status"><LoaderCircle className="spin"/>Opening appointments…</div>}
     </section><a href="/"><ArrowLeft/>Return to website</a></main>;
   const {user,records}=board;
@@ -450,7 +496,7 @@ export default function Dashboard({signIn,signOut}:{signIn:string;signOut:string
         <ThemeToggle/>
         {user.role!=="Employee" && <button className="clear" onClick={()=>setPanel("team")}><Users/>Team</button>}
         <span title={user.email} className="avatar">{initials(user.email)}</span>
-        <a className="icon" title="Sign out" aria-label="Sign out" href={signOut} target="_top"><LogOut/></a>
+        <form method="post" action="/auth/signout" target="_top"><button className="icon" title="Sign out" aria-label="Sign out"><LogOut/></button></form>
       </nav>
     </div></header>
     <main className="wrap">

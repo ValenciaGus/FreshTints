@@ -1,4 +1,4 @@
-/* Counts what visitors send, so nobody can flood the booking form. Each rule is one row in the limits table. */
+/* Counts what visitors send, so nobody can flood the booking form or the sign-in. Each rule is one row in the limits table. */
 const hour = 3_600_000, day = 24 * hour;
 export type Rule = { key: string; most: number; per: number };
 
@@ -35,11 +35,18 @@ export async function bookingRules(req: Request, phone: string): Promise<Rule[]>
   ];
 }
 
+/** Each sign-in asks Google, so one visitor may only try so often. There is no limit for everyone, which could lock staff out. */
+export async function signInRules(req: Request): Promise<Rule[]> {
+  const from = visitor(req);
+  return from ? [{ key: "signin-hour:" + await mark("visitor " + from), most: 30, per: hour }] : [];
+}
+
 /**
  * Takes one place under every rule, or none at all if any rule is full. Returns the full rule and the seconds to wait.
  * It is one transaction, so requests that arrive together cannot slip past the limit.
  */
 export async function claim(db: D1Database, rules: Rule[], now = Date.now()) {
+  if (!rules.length) return null;
   const table = `WITH rule(key,most,expires) AS (VALUES ${rules.map(() => "(?,?,?)").join(",")})`;
   const values = rules.flatMap(rule => [rule.key, rule.most, now + rule.per]);
   const full = "FROM limits JOIN rule USING(key) WHERE limits.hits>=rule.most";

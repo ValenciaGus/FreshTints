@@ -1,7 +1,6 @@
-import { chatGPTSignInPath, chatGPTSignOutPath } from "../chatgpt-auth";
 import Dashboard from "./dashboard";
 
-export default function Staff() {
-  return <Dashboard signIn={chatGPTSignInPath("/staff")} signOut={chatGPTSignOutPath("/")} />;
+export default async function Staff({searchParams}:{searchParams:Promise<{signin?:string|string[]}>}) {
+  const {signin}=await searchParams;
+  return <Dashboard signin={String(signin??"")} />;
 }
-

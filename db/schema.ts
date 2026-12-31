@@ -28,7 +28,15 @@ export const team = sqliteTable("team", {
   created: integer("created").notNull(),
 });
 
-// Who gave or removed dashboard access. Rows are only ever added.
+// Who is signed in. The id is a fingerprint of the key in that person's browser. See lib/signin.ts.
+export const sessions = sqliteTable("sessions", {
+  id: text("id").primaryKey(),
+  email: text("email").notNull(),
+  created: integer("created").notNull(),
+  expires: integer("expires").notNull(),
+});
+
+// Who gave, changed or removed dashboard access. Rows are only ever added.
 export const accessLog = sqliteTable("access_log", {
   id: integer("id").primaryKey(),
   at: integer("at").notNull(),

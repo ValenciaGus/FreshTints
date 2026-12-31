@@ -1,7 +1,9 @@
 import { z } from "zod";
-import { coverages, shades, statuses, validDate, validStart, when, localNow, reserved } from "./booking";
-import type { Appointment, Change, Member, Status } from "./booking";
+import { coverages, roles, shades, statuses, validDate, validStart, when, localNow, reserved } from "./booking";
+import type { Appointment, Change, Status } from "./booking";
 import { bookingRules, claim } from "./limits";
+import { fromThisSite } from "./security";
+import { address, members, roleFor, sameAccount } from "./team";
 
 /* Visitors type this text and staff read it, so nothing in it may hide, reverse or break up what is on screen.
    Cc, Cf and DI are the control and invisible characters. Three of them stay, because some languages and emoji need them. */
@@ -11,8 +13,6 @@ const lines=(v:string)=>v.normalize("NFC").replace(/\r\n?|[\v\f\u0085\u2028\u202
 const line=(v:string)=>lines(v).replace(/\s+/g," ");
 const short=(most:number)=>z.string().transform(line).pipe(z.string().min(1).max(most));
 const long=(most:number)=>z.string().transform(lines).pipe(z.string().max(most));
-// Only A to Z change case. A few other letters turn into plain ones, and would match someone else's address.
-const address=(v:string)=>v.trim().replace(/[A-Z]+/g,letters=>letters.toLowerCase());
 const digits=(phone:string)=>phone.replace(/\D/g,"").replace(/^1(?=\d{10}$)/,"");
 const readable=/[\p{L}\p{N}]/u;
 
@@ -33,11 +33,15 @@ const change=info.extend({
   action:z.enum(["add","edit"]), id:z.string().uuid(), version:z.number().int().positive().optional(),
   status:z.enum(statuses),internal:long(1200),
 }).strict();
-const manage=z.object({action:z.enum(["grant","remove"]),email:z.string().transform(address).pipe(z.string().email().max(254)),role:z.enum(["Manager","Employee"])}).strict();
+const member={email:z.string().transform(address).pipe(z.string().email().max(254)),role:z.enum(roles)};
+const manage=z.discriminatedUnion("action",[
+  z.object({action:z.enum(["grant","remove"]),...member}).strict(),
+  z.object({action:z.literal("change"),...member,to:z.enum(roles)}).strict().refine(v=>v.to!==v.role),
+]);
 const headers = {"Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff","Cross-Origin-Resource-Policy":"same-origin"};
 const reply=(data:unknown, status=200, extra={})=>Response.json(data,{status,headers:{...headers,...extra}});
 const error=(message:string,code=400)=>reply({error:message},code);
-const forbidden=()=>error("This account does not have access to the staff dashboard.",403);
+const forbidden=(message="This account does not have access to the staff dashboard.")=>error(message,403);
 const conflict=()=>error("Another team member changed this request. Close it and refresh before editing again.",409);
 const booked=()=>error("Another appointment is reserved at that time. Choose a different start time.",409);
 const tooLong=()=>error("Request too long.",413);
@@ -59,25 +63,15 @@ async function readBody(req:Request) {
   }
   return text+decoder.decode();
 }
-/* Browsers state which site a request came from, and a page cannot fake it. Only this site may make changes. */
-function fromThisSite(req:Request) {
-  const site=req.headers.get("sec-fetch-site");
-  return site?site==="same-origin":req.headers.get("origin")===new URL(req.url).origin;
-}
 
-async function roleFor(db:D1Database, owner:string, email:string):Promise<Member|null> {
-  if (!email) return null;
-  if (owner && email===owner) return {email,role:"Owner"};
-  return db.prepare("SELECT email,role FROM team WHERE email=? AND role IN ('Manager','Employee')").bind(email).first<Member>();
-}
 type Row=Omit<Appointment,"history">&{history:string};
 export async function appointments(req:Request, db:D1Database, ownerEmail:string, signedEmail:string) {
   const owner=address(ownerEmail);
   const email=address(signedEmail);
-  const refuse=(what:string)=>{
+  const refuse=(what:string,message?:string)=>{
     // Leave a trace in the host's log, because the dashboard does not normally send these.
     if(email)console.warn(`Refused: ${email} tried to ${what}`);
-    return forbidden();
+    return forbidden(message);
   };
   if(req.method==="GET"){
     const user=await roleFor(db,owner,email);
@@ -93,11 +87,12 @@ export async function appointments(req:Request, db:D1Database, ownerEmail:string
     const records=[...rows.values()].sort((a,b)=>b.created-a.created).map(r=>({...r,history:JSON.parse(r.history)}));
     const board={user,records,more:newest.results.length>most};
     if(user.role==="Employee")return reply({...board,team:[],changes:[]});
-    const team=await db.prepare("SELECT email,role FROM team ORDER BY created").all<Member>();
+    const team=(await members(db)).filter(person=>!sameAccount(person.email,owner));
+    if(owner)team.unshift({email:owner,role:"Owner",main:true});
     // The appointments matter more than this list, so a problem with it must not take the dashboard down.
     const changes=await db.prepare("SELECT at,actor,action,email,role FROM access_log ORDER BY id DESC LIMIT 10").all<Change>()
       .then(log=>log.results,err=>{console.error("Could not read the access log",err);return []});
-    return reply({...board,team:team.results,changes});
+    return reply({...board,team,changes});
   }
   if (req.method!=="POST") return error("Unsupported request.",405);
   if(!fromThisSite(req))return forbidden();
@@ -110,25 +105,33 @@ export async function appointments(req:Request, db:D1Database, ownerEmail:string
   const customer=payload?.action==="request";
   const user=customer?null:await roleFor(db,owner,email);
   if(!customer&&!user)return refuse("change the appointment book");
-  if(payload?.action==="grant"||payload?.action==="remove"){
+  if(["grant","change","remove"].includes(payload?.action)){
     const result=manage.safeParse(payload);
     if(!result.success)return error("Enter a valid team email.");
     const {action,email:target,role}=result.data;
-    if(!user || user.role==="Employee" || target===owner || target===email || (role==="Manager"&&user.role!=="Owner"))return refuse(`${action} ${role} access for ${target}`);
+    const what=`${action} ${role} access for ${target}`;
+    // Owners manage everyone. Managers only add and remove employees.
+    if(!(user?.role==="Owner" || (user?.role==="Manager"&&role==="Employee"&&action!=="change")))return refuse(what);
+    // Nobody can shut themselves out by mistake, and the shop always keeps its main owner.
+    if(sameAccount(target,owner) || sameAccount(target,email))return refuse(what,"Your own access and the main owner’s can’t be changed here.");
     // The note is written in the same transaction, and only when the change will really happen.
     const at=Date.now(), log="INSERT INTO access_log(at,actor,action,email,role) SELECT ?,?,?,?,? WHERE";
     if(action==="grant"){
+      if((await members(db)).some(person=>sameAccount(person.email,target)))return error("This account already has access.",409);
       const [,added]=await db.batch([
         db.prepare(log+" NOT EXISTS (SELECT 1 FROM team WHERE email=?)").bind(at,email,"Granted",target,role,target),
         db.prepare("INSERT OR IGNORE INTO team(email,role,created) VALUES(?,?,?)").bind(target,role,at),
       ]);
       if(!added.meta.changes)return error("This account already has access.",409);
     } else {
-      const [,removed]=await db.batch([
-        db.prepare(log+" EXISTS (SELECT 1 FROM team WHERE email=? AND role=?)").bind(at,email,"Removed",target,role,target,role),
-        db.prepare("DELETE FROM team WHERE email=? AND role=?").bind(target,role),
+      const to=action==="change"?result.data.to:null;
+      const [,done]=await db.batch([
+        db.prepare(log+" EXISTS (SELECT 1 FROM team WHERE email=? AND role=?)").bind(at,email,to?"Changed":"Removed",target,to?`${role} to ${to}`:role,target,role),
+        to?db.prepare("UPDATE team SET role=? WHERE email=? AND role=?").bind(to,target,role):db.prepare("DELETE FROM team WHERE email=? AND role=?").bind(target,role),
+        // Sign a removed person out everywhere, so an old sign-in does not work again if they are ever added back.
+        db.prepare("DELETE FROM sessions WHERE email=? AND NOT EXISTS (SELECT 1 FROM team WHERE email=?)").bind(target,target),
       ]);
-      if(!removed.meta.changes)return error("Access changed. Refresh the team list.",409);
+      if(!done.meta.changes)return error("Access changed. Refresh the team list.",409);
     }
     return reply({ok:true});
   }

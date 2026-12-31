@@ -25,10 +25,20 @@ export const pagePolicy = (nonce: string, themeHash: string) => [
   "frame-ancestors 'self' https://chatgpt.com",
 ].join("; ");
 
-/** Adds the headers, and stops any redirect that would leave the site, because nothing here needs one. */
+/** Where staff choose their Google account. The site never sends anyone to any other address. */
+export const googlePage = "https://accounts.google.com/o/oauth2/v2/auth";
+
+/** Browsers state which site a request came from, and a page cannot fake it. Only this site may make changes. */
+export function fromThisSite(req: Request) {
+  const site = req.headers.get("sec-fetch-site");
+  return site ? site === "same-origin" : req.headers.get("origin") === new URL(req.url).origin;
+}
+
+/** Adds the headers, and stops any redirect that would leave the site, except the one to Google's sign-in page. */
 export function secure(response: Response, policy: string, origin: string) {
   const target = response.headers.get("Location");
-  const leaves = target !== null && !(URL.canParse(target, origin) && new URL(target, origin).origin === origin);
+  const leaves = target !== null && !target.startsWith(googlePage + "?")
+    && !(URL.canParse(target, origin) && new URL(target, origin).origin === origin);
   const safe = leaves
     ? new Response("Not found", { status: 404 })
     : new Response(response.body, response);

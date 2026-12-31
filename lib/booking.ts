@@ -10,8 +10,10 @@ export type Event = { at:number; actor:string; action:string; when:string };
 export type Appointment = Fields & {
   id:string; status:Status; version:number; created:number; history:Event[]; reference:string;
 };
-export type Role = "Owner"|"Manager"|"Employee";
-export type Member = {email:string; role:Role};
+export const roles = ["Employee","Manager","Owner"] as const;
+export type Role = typeof roles[number];
+// The main owner is named in the host's settings, so the dashboard cannot change that person's access.
+export type Member = {email:string; role:Role; main?:boolean};
 export type Change = {at:number; actor:string; action:string; email:string; role:string};
 export type Board = {user:Member; records:Appointment[]; more:boolean; team:Member[]; changes:Change[]};
 export const reserved = (s:Status) => s==="Approved" || s==="Rescheduled";

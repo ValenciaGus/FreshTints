@@ -136,9 +136,44 @@ test("nobody can give themselves access", async t => {
     [employee, { action: "grant", email: stranger, role: "Employee" }], [employee, { action: "grant", email: employee, role: "Manager" }],
     [manager, { action: "grant", email: stranger, role: "Manager" }], [manager, { action: "remove", email: owner, role: "Manager" }],
     [manager, { action: "grant", email: owner, role: "Employee" }], [manager, { action: "grant", email: manager, role: "Employee" }],
+    [manager, { action: "grant", email: stranger, role: "Owner" }], [manager, { action: "change", email: employee, role: "Employee", to: "Manager" }],
+    [manager, { action: "change", email: manager, role: "Manager", to: "Owner" }], [employee, { action: "change", email: employee, role: "Employee", to: "Owner" }],
   ]) assert.equal((await call(db, user, data)).status, 403, `${user} ${JSON.stringify(data)}`);
-  assert.equal((await call(db, owner, { action: "grant", email: stranger, role: "Owner" })).status, 400);
   assert.equal(db.sql.prepare("SELECT count(*) AS n FROM team").get().n, 2);
+  db.sql.prepare("INSERT INTO team VALUES(?,'Admin',1)").run(stranger);
+  assert.equal((await call(db, stranger)).status, 403, "a role the site does not know opens nothing");
+});
+
+test("owners manage everyone except themselves and the main owner", async t => {
+  quiet(t, "warn");
+  const db = database(), second = "second@gmail.com", third = "third@example.test";
+  const team = async () => (await call(db, owner)).team.map(person => [person.email, person.role, !!person.main]);
+  const send = (user, action, email, role, to) => call(db, user, { action, email, role, to }).then(reply => reply.status);
+  assert.equal(await send(owner, "grant", second, "Owner"), 200);
+  assert.equal(await send(second, "grant", third, "Employee"), 200);
+  assert.equal(await send(second, "change", third, "Employee", "Owner"), 200);
+  assert.equal(await send(third, "change", second, "Owner", "Manager"), 200, "an owner can change another");
+  assert.equal(await send(second, "remove", third, "Owner"), 403, "who is then no longer an owner");
+  assert.deepEqual(await team(), [[owner, "Owner", true], [second, "Manager", false], [third, "Owner", false]]);
+  for (const [action, email, role, to] of [
+    ["remove", owner, "Owner"], ["change", owner, "Owner", "Employee"], ["grant", owner, "Employee"], ["remove", third, "Owner"], ["change", third, "Owner", "Manager"], ["grant", third, "Employee"],
+  ]) assert.equal(await send(third, action, email, role, to), 403, `${action} ${email}`);
+  assert.equal(await send(third, "change", second, "Employee", "Owner"), 409, "the role on screen was out of date");
+  for (const to of [undefined, "Manager", "owner", "Admin", ["Owner"]]) assert.equal(await send(owner, "change", second, "Manager", to), 400, String(to));
+  assert.equal((await call(db, owner, { action: "grant", email: "x@example.test", role: "Employee", to: "Owner" })).status, 400);
+  assert.equal(await send(owner, "remove", third, "Owner"), 200);
+  assert.equal((await call(db, third)).status, 403);
+  assert.deepEqual((await call(db, owner)).changes.slice(0, 2).map(c => [c.action, c.role]), [["Removed", "Owner"], ["Changed", "Owner to Manager"]]);
+});
+
+test("the main owner cannot be changed under another spelling of the same Gmail account", async t => {
+  quiet(t, "warn");
+  const db = database(), main = "the.shop@gmail.com", second = "second@gmail.com";
+  const send = (user, data) => call(db, user, data, undefined, "", main);
+  await send(main, { action: "grant", email: second, role: "Owner" });
+  for (const email of [main, "theshop@gmail.com", "T.heShop@googlemail.com"])
+    for (const action of ["grant", "remove"]) assert.equal((await send(second, { action, email, role: "Owner" })).status, 403, `${action} ${email}`);
+  assert.deepEqual((await send(main)).team.map(person => person.email), [main, second]);
 });
 
 test("a look-alike address is not a team member", async () => {
@@ -157,7 +192,8 @@ test("changes to team access are recorded, for managers only", async t => {
   quiet(t, "warn");
   const db = database(), manager = "manager@example.test", employee = "employee@example.test";
   await call(db, owner, { action: "grant", email: manager, role: "Manager" });
-  await call(db, manager, { action: "grant", email: employee, role: "Employee" });
+  const twice = [1, 2].map(() => call(db, manager, { action: "grant", email: employee, role: "Employee" }));
+  assert.deepEqual((await Promise.all(twice)).map(reply => reply.status), [200, 409], "sent twice at the same moment");
   await call(db, manager, { action: "grant", email: employee, role: "Employee" });
   await call(db, employee, { action: "remove", email: manager, role: "Manager" });
   const seen = await call(db, employee);

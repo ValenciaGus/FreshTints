@@ -15,6 +15,13 @@
       "when": 1798672346245,
       "tag": "0001_access_and_limits",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798718629421,
+      "tag": "0002_staff_sessions",
+      "breakpoints": true
     }
   ]
 }
